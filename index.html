@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Compás de Descartes PRO</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: #eef2f7;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    flex-direction: column;
+}
+
+h1 { margin-bottom: 20px; }
+
+.contenedor { display: flex; gap: 20px; }
+
+button {
+    padding: 12px 24px;
+    border-radius: 10px;
+    border: none;
+    background: #1f6feb;
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover { background: #174ea6; }
+
+/* MODAL */
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    justify-content: center;
+    align-items: center;
+}
+
+/* HISTORIA */
+.modal-content {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    width: 420px;
+    max-width: 95%;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+
+    background-image: repeating-linear-gradient(
+        to bottom,
+        #ffffff,
+        #ffffff 28px,
+        #e0e6f0 29px
+    );
+}
+
+.modal-content p { line-height: 29px; }
+
+/* COMPÁS */
+.modal-compas {
+    width: 95%;
+    height: 92%;
+    background: #fdfdfd;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+
+canvas {
+    flex: 1;
+    display: block;
+    touch-action: none;
+}
+
+.cerrar {
+    align-self: flex-end;
+    cursor: pointer;
+    font-size: 22px;
+}
+
+.controls {
+    text-align: center;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Compás de Descartes</h1>
+
+<div class="contenedor">
+    <button onclick="abrirHistoria()">Historia</button>
+    <button onclick="abrirCompas()">COMPÁS</button>
+</div>
+
+<!-- HISTORIA -->
+<div id="modalHistoria" class="modal">
+<div class="modal-content">
+<span class="cerrar" onclick="cerrarHistoria()">✕</span>
+
+<h2>Historia</h2>
+<p>El compás de Descartes es un mecanismo geométrico usado para trazar curvas algebraicas mediante barras articuladas.</p>
+
+<h2>¿Cómo funciona?</h2>
+<p>Se basa en un paralelogramo que obliga a un punto a seguir una trayectoria matemática precisa.</p>
+
+<h2>Importancia</h2>
+<p>Permite representar ecuaciones mediante movimiento mecánico.</p>
+</div>
+</div>
+
+<!-- COMPÁS -->
+<div id="modalCompas" class="modal">
+<div class="modal-compas">
+
+<span class="cerrar" onclick="cerrarCompas()">✕</span>
+
+<canvas id="canvas"></canvas>
+
+<div class="controls">
+<button onclick="limpiar()">Limpiar</button>
+</div>
+
+</div>
+</div>
+
+<script>
+function abrirHistoria(){
+    document.getElementById("modalHistoria").style.display="flex";
+}
+function cerrarHistoria(){
+    document.getElementById("modalHistoria").style.display="none";
+}
+function abrirCompas(){
+    document.getElementById("modalCompas").style.display="flex";
+
+    setTimeout(()=>{
+        resize();
+        init();
+    },100);
+}
+function cerrarCompas(){
+    document.getElementById("modalCompas").style.display="none";
+}
+
+/* CANVAS */
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+    canvas.width = canvas.clientWidth;
+    canvas.height = canvas.clientHeight;
+}
+
+/* MECANISMO */
+let A={}, B={}, D={}, curva=[];
+let L, offset={x:0,y:0};
+let lambda = 0.7, mu = 0.5;
+let dragging = false;
+
+function init(){
+    let cx = canvas.width/2;
+    let cy = canvas.height/2;
+
+    L = Math.min(canvas.width, canvas.height) * 0.28;
+
+    A = {x: cx - L/2, y: cy};
+    B = {x: cx + L/2, y: cy};
+
+    offset = {x: L*0.6, y: -L*0.6};
+    D = {x: A.x + offset.x, y: A.y + offset.y};
+
+    curva = [];
+}
+
+/* INPUT */
+function getPos(e){
+    let r = canvas.getBoundingClientRect();
+    if(e.touches){
+        return {
+            x: e.touches[0].clientX - r.left,
+            y: e.touches[0].clientY - r.top
+        };
+    }
+    return {
+        x: e.clientX - r.left,
+        y: e.clientY - r.top
+    };
+}
+
+canvas.addEventListener("mousedown", ()=> dragging=true);
+canvas.addEventListener("mouseup", ()=> dragging=false);
+canvas.addEventListener("touchstart", ()=> dragging=true);
+canvas.addEventListener("touchend", ()=> dragging=false);
+
+canvas.addEventListener("mousemove", mover);
+canvas.addEventListener("touchmove", mover);
+
+function mover(e){
+    if(!dragging) return;
+
+    let pos = getPos(e);
+
+    let dx = pos.x - A.x;
+    let dy = pos.y - A.y;
+    let dist = Math.sqrt(dx*dx + dy*dy);
+
+    B.x = A.x + dx/dist * L;
+    B.y = A.y + dy/dist * L;
+
+    let P = {
+        x: A.x + lambda*(B.x-A.x) + mu*(D.x-A.x),
+        y: A.y + lambda*(B.y-A.y) + mu*(D.y-A.y)
+    };
+
+    curva.push(P);
+}
+
+/* DIBUJO PRO */
+function drawBar(p1,p2){
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+
+    let grad = ctx.createLinearGradient(p1.x,p1.y,p2.x,p2.y);
+    grad.addColorStop(0,"#ddd");
+    grad.addColorStop(0.5,"#888");
+    grad.addColorStop(1,"#444");
+
+    ctx.strokeStyle = grad;
+
+    ctx.beginPath();
+    ctx.moveTo(p1.x,p1.y);
+    ctx.lineTo(p2.x,p2.y);
+    ctx.stroke();
+}
+
+function drawJoint(p){
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,8,0,Math.PI*2);
+    ctx.fillStyle="#222";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,3,0,Math.PI*2);
+    ctx.fillStyle="#bbb";
+    ctx.fill();
+}
+
+function drawPencil(x,y){
+    ctx.save();
+    ctx.translate(x,y);
+
+    ctx.fillStyle="#f4c542";
+    ctx.fillRect(-4,-20,8,20);
+
+    ctx.beginPath();
+    ctx.moveTo(-4,-20);
+    ctx.lineTo(4,-20);
+    ctx.lineTo(0,-30);
+    ctx.closePath();
+    ctx.fillStyle="#d89b2b";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(0,0,3,0,Math.PI*2);
+    ctx.fillStyle="black";
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    let C = {
+        x: B.x + (D.x - A.x),
+        y: B.y + (D.y - A.y)
+    };
+
+    // curva
+    ctx.beginPath();
+    curva.forEach((p,i)=>{
+        if(i===0) ctx.moveTo(p.x,p.y);
+        else ctx.lineTo(p.x,p.y);
+    });
+    ctx.strokeStyle="#1f6feb";
+    ctx.lineWidth=2;
+    ctx.stroke();
+
+    // barras
+    drawBar(A,B);
+    drawBar(B,C);
+    drawBar(C,D);
+    drawBar(D,A);
+
+    // uniones
+    [A,B,C,D].forEach(drawJoint);
+
+    // punto trazador
+    let Px = A.x + lambda*(B.x-A.x) + mu*(D.x-A.x);
+    let Py = A.y + lambda*(B.y-A.y) + mu*(D.y-A.y);
+
+    drawPencil(Px,Py);
+
+    requestAnimationFrame(draw);
+}
+
+function limpiar(){
+    curva = [];
+}
+
+/* INICIO */
+resize();
+init();
+draw();
+</script>
+
+</body>
+</html>
